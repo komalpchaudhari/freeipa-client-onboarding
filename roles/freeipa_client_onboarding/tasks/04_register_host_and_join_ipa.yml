@@ -1,0 +1,55 @@
+---
+- name: Pre-register host on FreeIPA master and generate random OTP
+  freeipa.ansible_freeipa.ipahost:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ inventory_hostname }}"
+    ip_address: "{{ client_ip_address | default(omit) }}"
+    random: true
+    force: true
+    update_password: on_create
+    state: present
+  delegate_to: "{{ ipa_master_host }}"
+  register: ipahost_register_result
+  no_log: true
+
+- name: Extract generated OTP for client enrollment
+  ansible.builtin.set_fact:
+    generated_ipa_otp: "{{ ipahost_register_result.host.randompassword | default('') }}"
+  no_log: true
+
+- name: Fail if host is not enrolled and FreeIPA did not return a random OTP
+  ansible.builtin.assert:
+    that:
+      - (generated_ipa_otp | length) > 0
+    fail_msg: >-
+      No random password (OTP) was returned by FreeIPA master {{ ipa_master_host }}
+      for host {{ inventory_hostname }}. Ensure the host is newly created or OTP reset
+      is permitted before enrollment.
+  when: not ansible_check_mode
+
+- name: Join client to FreeIPA domain using generated random OTP
+  ansible.builtin.include_role:
+    name: freeipa.ansible_freeipa.ipaclient
+  vars:
+    ipaclient_domain: "{{ ipa_domain }}"
+    ipaclient_realm: "{{ ipa_realm }}"
+    ipaclient_servers: "{{ ipa_servers }}"
+    ipaclient_otp: "{{ generated_ipa_otp }}"
+    ipaclient_mkhomedir: "{{ ipa_client_mkhomedir }}"
+    ipaclient_enable_dns_updates: "{{ ipa_client_enable_dns_updates }}"
+    ipaclient_force_join: "{{ ipa_client_force_join }}"
+    ipaclient_no_ntp: "{{ ipa_client_no_ntp }}"
+    ipaclient_configure_ssh: "{{ ipa_client_configure_ssh }}"
+    ipaclient_configure_sshd: "{{ ipa_client_configure_sshd }}"
+    ipaclient_all_ip_addresses: "{{ ipa_client_all_ip_addresses }}"
+    ipaadmin_principal: ""
+    ipaadmin_password: ""
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Clear OTP variable from memory facts
+  ansible.builtin.set_fact:
+    generated_ipa_otp: ""
+  no_log: true

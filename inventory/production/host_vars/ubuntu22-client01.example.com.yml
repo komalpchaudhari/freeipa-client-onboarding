@@ -1,0 +1,39 @@
+---
+# Host-specific changeable variables for Ubuntu 22.04 client
+client_ip_address: 10.10.20.22
+server_tier: "zero"   # Matches tier_groups key in group_vars/all.yml ("zero" or "one")
+
+# All AD users listed here receive:
+#   - External group membership & HBAC access to this host
+#   - default trust view ID override (/home/%u, /bin/bash, optional SSH key)
+# Only users with sudo_enabled: true receive a sudo rule with their own commands/options.
+ad_users:
+  - anchor: "jdoe@corp.example.com"
+    ssh_public_key:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyForUbuntu22UserJDoe jdoe@workstation"
+    sudo_enabled: true
+    sudo_runas_users:
+      - root
+    sudo_commands:
+      - /usr/bin/systemctl restart nginx
+      - /usr/bin/systemctl status nginx
+      - /usr/bin/journalctl
+    sudo_options:
+      - "!authenticate"
+      - "env_reset"
+
+  - anchor: "asmith@corp.example.com"
+    ssh_public_key: []
+    sudo_enabled: false
+    sudo_commands: []
+    sudo_options: []
+
+# Host-level external group override (optional; falls back to group_vars ipa_external_group)
+host_external_group: "{{ ipa_external_group }}"
+
+# HBAC rule configuration for this host (applies to ALL users in ad_users)
+hbac_rule_name: "hbac_{{ inventory_hostname_short }}"
+hbac_rule_description: "Allow AD users SSH and sudo access on {{ inventory_hostname }}"
+hbac_services:
+  - sshd
+  - sudo

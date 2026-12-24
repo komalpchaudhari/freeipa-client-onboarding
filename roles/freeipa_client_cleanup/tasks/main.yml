@@ -1,0 +1,29 @@
+---
+- name: Step 1 - Remove host-specific sudo rules (preserves users, groups, and shared sudocmds)
+  ansible.builtin.import_tasks: 01_remove_sudo_rules.yml
+  tags:
+    - cleanup_sudo
+
+- name: Step 2 - Remove host-specific HBAC rule
+  ansible.builtin.import_tasks: 02_remove_hbac_rule.yml
+  tags:
+    - cleanup_hbac
+
+- name: Step 3 - Uninstall FreeIPA client from target host
+  ansible.builtin.import_tasks: 03_uninstall_ipa_client.yml
+  tags:
+    - cleanup_client
+
+- name: Step 4 - Remove host entry from FreeIPA master
+  ansible.builtin.import_tasks: 04_remove_host_from_ipa.yml
+  tags:
+    - cleanup_host
+
+- name: Summary of completed cleanup
+  ansible.builtin.debug:
+    msg: >-
+      Cleanup completed for {{ inventory_hostname }}.
+      Host rules removed, client uninstalled (if present), and host deleted from FreeIPA.
+      Users, groups, ID overrides, and shared sudo commands were preserved.
+  tags:
+    - always

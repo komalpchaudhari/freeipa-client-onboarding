@@ -1,0 +1,36 @@
+---
+- name: Remove default Linux Administrators sudo rule for host
+  freeipa.ansible_freeipa.ipasudorule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "sudo_{{ inventory_hostname_short }}_linux_admins"
+    state: absent
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
+- name: Remove tier group sudo rule for host
+  freeipa.ansible_freeipa.ipasudorule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "sudo_{{ inventory_hostname_short }}_tier_{{ server_tier }}"
+    state: absent
+  when:
+    - server_tier is defined
+    - (server_tier | string | length) > 0
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
+- name: Remove per-user sudo rules for host
+  freeipa.ansible_freeipa.ipasudorule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "sudo_{{ inventory_hostname_short }}_{{ item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+    state: absent
+  loop: "{{ ad_users | default([]) }}"
+  loop_control:
+    label: "{{ item.anchor }}"
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true

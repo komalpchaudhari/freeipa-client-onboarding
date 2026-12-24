@@ -1,0 +1,14 @@
+---
+- name: Check whether FreeIPA client configuration exists on host
+  ansible.builtin.stat:
+    path: "{{ ipa_client_conf_path }}"
+  register: cleanup_ipa_conf_stat
+
+- name: Uninstall FreeIPA client from host
+  ansible.builtin.include_role:
+    name: freeipa.ansible_freeipa.ipaclient
+  vars:
+    state: absent
+  when:
+    - cleanup_ipa_conf_stat.stat.exists
+    - not ansible_check_mode

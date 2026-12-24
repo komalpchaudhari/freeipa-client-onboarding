@@ -1,0 +1,9 @@
+---
+# Copy this file to inventory/production/group_vars/all/vault.yml (or pass with -e @vault.yml)
+# and encrypt it with: ansible-vault encrypt vault.yml
+
+vault_ipaadmin_password: "REPLACE_WITH_FREEIPA_ADMIN_PASSWORD"
+
+# Optional: Active Directory account used to cleanly remove the computer object when leaving AD
+vault_ad_leave_user: ""
+vault_ad_leave_password: ""

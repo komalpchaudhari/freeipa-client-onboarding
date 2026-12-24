@@ -1,0 +1,10 @@
+---
+- name: Remove HBAC rule for host
+  freeipa.ansible_freeipa.ipahbacrule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ hbac_rule_name | default('hbac_' + inventory_hostname_short) }}"
+    state: absent
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true

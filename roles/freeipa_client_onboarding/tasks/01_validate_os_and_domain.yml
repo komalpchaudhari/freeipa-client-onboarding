@@ -1,0 +1,87 @@
+---
+- name: Assert target OS and major version are supported
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution in supported_os_matrix
+      - (ansible_distribution_major_version | string) in supported_os_matrix[ansible_distribution]
+    fail_msg: >-
+      Unsupported OS: {{ ansible_distribution }} {{ ansible_distribution_version }}.
+      Supported platforms: Ubuntu 22/24 and Oracle Linux 8/9.
+    success_msg: >-
+      Supported OS verified: {{ ansible_distribution }} {{ ansible_distribution_version }}.
+
+- name: Assert server tier is valid when tier_groups mapping is configured
+  ansible.builtin.assert:
+    that:
+      - server_tier is defined
+      - (server_tier | string | length) > 0
+      - (server_tier | string) in tier_groups
+    fail_msg: >-
+      Invalid or missing server_tier '{{ server_tier | default('') }}' for {{ inventory_hostname }}.
+      Allowed tiers: {{ tier_groups.keys() | list | join(', ') }}.
+    success_msg: >-
+      Server tier verified: {{ server_tier }} -> group {{ tier_groups[server_tier].posix_group }}.
+  when: (tier_groups | length) > 0
+
+- name: Check whether FreeIPA client configuration exists
+  ansible.builtin.stat:
+    path: "{{ ipa_client_conf_path }}"
+  register: ipa_conf_stat
+
+- name: Check whether realmd CLI is installed
+  ansible.builtin.command: which realm
+  register: realm_bin_check
+  changed_when: false
+  failed_when: false
+
+- name: Query current domain memberships via realm list
+  ansible.builtin.command: realm list
+  register: realm_list_output
+  changed_when: false
+  failed_when: false
+  when: realm_bin_check.rc == 0
+
+- name: Read SSSD configuration if present
+  ansible.builtin.slurp:
+    src: "{{ ad_sssd_conf_path }}"
+  register: sssd_conf_slurp
+  failed_when: false
+
+- name: Evaluate existing AD and FreeIPA integration state
+  ansible.builtin.set_fact:
+    realm_list_text: "{{ realm_list_output.stdout | default('') }}"
+    sssd_conf_text: "{{ (sssd_conf_slurp.content | b64decode) if (sssd_conf_slurp.content is defined) else '' }}"
+    is_ipa_joined: >-
+      {{
+        ipa_conf_stat.stat.exists
+        or ('server-software: ipa' in (realm_list_output.stdout | default('') | lower))
+        or ('id_provider = ipa' in ((sssd_conf_slurp.content | b64decode | lower) if (sssd_conf_slurp.content is defined) else ''))
+      }}
+    is_ad_joined: >-
+      {{
+        ('server-software: active-directory' in (realm_list_output.stdout | default('') | lower))
+        or ('id_provider = ad' in ((sssd_conf_slurp.content | b64decode | lower) if (sssd_conf_slurp.content is defined) else ''))
+      }}
+    detected_domain_name: >-
+      {{
+        (realm_list_output.stdout | default('') | regex_search('domain-name:\s*(\S+)', '\1') | default([], true) | first)
+        | default('unknown', true)
+      }}
+
+- name: Warn if host is already joined to both AD and IPA
+  ansible.builtin.debug:
+    msg: >-
+      Host {{ inventory_hostname }} appears to have BOTH AD and IPA configuration present.
+      AD leave step will execute if ad_leave_domain is true.
+  when:
+    - is_ad_joined | bool
+    - is_ipa_joined | bool
+
+- name: Display current domain integration status
+  ansible.builtin.debug:
+    msg:
+      host: "{{ inventory_hostname }}"
+      os: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
+      is_ad_joined: "{{ is_ad_joined | bool }}"
+      is_ipa_joined: "{{ is_ipa_joined | bool }}"
+      detected_domain: "{{ detected_domain_name }}"

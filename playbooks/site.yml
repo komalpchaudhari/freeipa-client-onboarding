@@ -1,0 +1,25 @@
+---
+- name: Onboard Ubuntu 22/24 and Oracle Linux 8/9 clients to FreeIPA
+  hosts: ipa_clients
+  become: true
+  gather_facts: true
+  any_errors_fatal: false
+
+  pre_tasks:
+    - name: Verify required FreeIPA variables are defined
+      ansible.builtin.assert:
+        that:
+          - ipa_master_host is defined
+          - ipa_domain is defined
+          - ipa_realm is defined
+          - ipa_servers is defined
+          - (ipa_servers | length) > 0
+          - ipaadmin_password is defined
+          - (ipaadmin_password | length) > 0
+        fail_msg: >-
+          Missing required FreeIPA variables. Check group_vars/all.yml and your Ansible Vault file.
+      tags:
+        - always
+
+  roles:
+    - role: freeipa_client_onboarding

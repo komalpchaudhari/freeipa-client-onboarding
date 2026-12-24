@@ -1,0 +1,53 @@
+---
+- name: Ensure FreeIPA external group exists on master
+  freeipa.ansible_freeipa.ipagroup:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ host_external_group }}"
+    description: "External group for trusted Active Directory users"
+    external: true
+    state: present
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
+- name: Add normal AD users into external group
+  freeipa.ansible_freeipa.ipagroup:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ host_external_group }}"
+    external: true
+    action: member
+    externalmember: "{{ ad_users | map(attribute='anchor') | list }}"
+    state: present
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
+- name: Ensure POSIX wrapper group exists and maps external group
+  when: ipa_create_posix_group_mapping | bool
+  block:
+    - name: Ensure POSIX group exists
+      freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_principal: "{{ ipaadmin_principal }}"
+        ipaadmin_password: "{{ ipaadmin_password }}"
+        ipaapi_context: "{{ ipa_api_context }}"
+        name: "{{ ipa_posix_group }}"
+        description: "POSIX wrapper group mapped to {{ host_external_group }}"
+        posix: true
+        state: present
+      delegate_to: "{{ ipa_master_host }}"
+      no_log: true
+
+    - name: Add external group as member of POSIX wrapper group
+      freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_principal: "{{ ipaadmin_principal }}"
+        ipaadmin_password: "{{ ipaadmin_password }}"
+        ipaapi_context: "{{ ipa_api_context }}"
+        name: "{{ ipa_posix_group }}"
+        action: member
+        group:
+          - "{{ host_external_group }}"
+        state: present
+      delegate_to: "{{ ipa_master_host }}"
+      no_log: true

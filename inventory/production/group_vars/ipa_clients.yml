@@ -1,0 +1,9 @@
+---
+# Common client enrollment behavior (used by freeipa.ansible_freeipa.ipaclient role)
+ipa_client_mkhomedir: true
+ipa_client_enable_dns_updates: false
+ipa_client_force_join: true
+ipa_client_no_ntp: false
+ipa_client_configure_ssh: true
+ipa_client_configure_sshd: true
+ipa_client_all_ip_addresses: false

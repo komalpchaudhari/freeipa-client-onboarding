@@ -1,0 +1,74 @@
+---
+- name: Load OS-family specific package variables
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - files:
+        - "{{ ansible_os_family }}.yml"
+      paths:
+        - "{{ role_path }}/vars"
+  tags:
+    - always
+
+- name: Step 1 - Validate OS support and existing AD/IPA integration
+  ansible.builtin.import_tasks: 01_validate_os_and_domain.yml
+  tags:
+    - validate
+    - domain_check
+
+- name: Step 2 - Leave existing Active Directory domain if joined
+  ansible.builtin.import_tasks: 02_leave_ad.yml
+  when:
+    - is_ad_joined | bool
+    - ad_leave_domain | bool
+  tags:
+    - leave_ad
+
+- name: Step 3a - Install OS-specific FreeIPA client packages
+  ansible.builtin.import_tasks: 03_install_packages.yml
+  when: not (is_ipa_joined | bool)
+  tags:
+    - packages
+    - install
+
+- name: Step 3b - Register host with random OTP on master and join IPA domain
+  ansible.builtin.import_tasks: 04_register_host_and_join_ipa.yml
+  when: not (is_ipa_joined | bool)
+  tags:
+    - join_ipa
+    - register_host
+
+- name: Step 4 - Add normal AD users to FreeIPA external group
+  ansible.builtin.import_tasks: 05_manage_external_group.yml
+  when: (ad_users | length) > 0
+  tags:
+    - external_group
+    - ipa_post
+
+- name: Step 5 - Create HBAC rule for host with users and services
+  ansible.builtin.import_tasks: 06_manage_hbac.yml
+  tags:
+    - hbac
+    - ipa_post
+
+- name: Step 6 - Create sudo rules for Linux admins, server tier group, and sudo-enabled AD users
+  ansible.builtin.import_tasks: 07_manage_sudo.yml
+  when: >-
+    (default_linux_admin_sudo_enabled | bool)
+    or (
+      (tier_groups | length) > 0
+      and (server_tier | string) in tier_groups
+      and (tier_groups[server_tier].sudo_enabled | default(false) | bool)
+    )
+    or (
+      (ad_users | selectattr('sudo_enabled', 'defined') | selectattr('sudo_enabled', 'equalto', true) | list | length) > 0
+    )
+  tags:
+    - sudo
+    - ipa_post
+
+- name: Step 7 & 8 - Configure default trust view ID override (homedir, shell, SSH key)
+  ansible.builtin.import_tasks: 08_manage_idoverride.yml
+  when: (ad_users | length) > 0
+  tags:
+    - idoverride
+    - ipa_post

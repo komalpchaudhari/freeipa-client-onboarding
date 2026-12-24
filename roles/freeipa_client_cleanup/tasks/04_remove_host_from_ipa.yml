@@ -1,0 +1,11 @@
+---
+- name: Remove host entry from FreeIPA master
+  freeipa.ansible_freeipa.ipahost:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ inventory_hostname }}"
+    update_dns: "{{ cleanup_update_dns | bool }}"
+    state: absent
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true

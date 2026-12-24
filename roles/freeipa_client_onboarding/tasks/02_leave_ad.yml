@@ -1,0 +1,65 @@
+---
+- name: Create backup directory for pre-IPA AD configuration
+  ansible.builtin.file:
+    path: "{{ ad_stale_config_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: ad_remove_stale_config | bool
+
+- name: Leave Active Directory domain with credentials
+  ansible.builtin.command:
+    cmd: "realm leave --user={{ ad_domain_leave_user }}"
+    stdin: "{{ ad_domain_leave_password }}\n"
+  register: realm_leave_cred_result
+  changed_when: realm_leave_cred_result.rc == 0
+  no_log: true
+  when:
+    - realm_bin_check.rc == 0
+    - (ad_domain_leave_user | length) > 0
+    - (ad_domain_leave_password | length) > 0
+    - not ansible_check_mode
+
+- name: Leave Active Directory domain without credentials (local unjoin)
+  ansible.builtin.command:
+    cmd: realm leave
+  register: realm_leave_local_result
+  changed_when: realm_leave_local_result.rc == 0
+  when:
+    - realm_bin_check.rc == 0
+    - (ad_domain_leave_user | length) == 0 or (ad_domain_leave_password | length) == 0
+    - not ansible_check_mode
+
+- name: Backup and clear stale SSSD config and krb5 keytab
+  ansible.builtin.shell: |
+    set -euo pipefail
+    timestamp="$(date +%Y%m%d%H%M%S)"
+    if [ -f "{{ ad_sssd_conf_path }}" ]; then
+      cp -a "{{ ad_sssd_conf_path }}" "{{ ad_stale_config_backup_dir }}/sssd.conf.${timestamp}"
+      rm -f "{{ ad_sssd_conf_path }}"
+    fi
+    if [ -f "{{ ad_krb5_keytab_path }}" ]; then
+      cp -a "{{ ad_krb5_keytab_path }}" "{{ ad_stale_config_backup_dir }}/krb5.keytab.${timestamp}"
+      rm -f "{{ ad_krb5_keytab_path }}"
+    fi
+  args:
+    executable: /bin/bash
+  changed_when: true
+  when:
+    - ad_remove_stale_config | bool
+    - not ansible_check_mode
+
+- name: Verify host has left the Active Directory domain
+  ansible.builtin.command: realm list
+  register: realm_post_leave
+  changed_when: false
+  failed_when: "'server-software: active-directory' in (realm_post_leave.stdout | lower)"
+  when:
+    - realm_bin_check.rc == 0
+    - not ansible_check_mode
+
+- name: Update AD joined fact after successful leave
+  ansible.builtin.set_fact:
+    is_ad_joined: false
+  when: not ansible_check_mode

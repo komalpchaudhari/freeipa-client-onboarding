@@ -1,0 +1,19 @@
+---
+# Host-specific changeable variables for Ubuntu 24.04 client
+client_ip_address: 10.10.20.24
+server_tier: "one"    # Matches tier_groups key in group_vars/all.yml ("zero" or "one")
+
+# All users get HBAC + ID override; no user has sudo enabled here
+ad_users:
+  - anchor: "jdoe@corp.example.com"
+    ssh_public_key:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyForUbuntu24UserJDoe jdoe@workstation"
+    sudo_enabled: false
+    sudo_commands: []
+    sudo_options: []
+
+# HBAC rule configuration for this host (applies to ALL users in ad_users)
+hbac_rule_name: "hbac_{{ inventory_hostname_short }}"
+hbac_rule_description: "Allow AD users SSH access on {{ inventory_hostname }}"
+hbac_services:
+  - sshd

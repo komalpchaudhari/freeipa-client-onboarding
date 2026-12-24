@@ -1,0 +1,14 @@
+---
+# OS-specific package list for Oracle Linux 8 and 9
+ipa_client_os_packages:
+  - ipa-client
+  - sssd
+  - sssd-tools
+  - realmd
+  - adcli
+  - krb5-workstation
+  - oddjob
+  - oddjob-mkhomedir
+  - policycoreutils-python-utils
+
+ipa_client_update_cache: false

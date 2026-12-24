@@ -1,0 +1,36 @@
+---
+- name: Resolve HBAC groups and services for default admins, server tier, and host AD users
+  ansible.builtin.set_fact:
+    resolved_tier_config: "{{ tier_groups[server_tier] if ((tier_groups | length) > 0 and (server_tier | string) in tier_groups) else {} }}"
+    resolved_hbac_groups: >-
+      {{
+        (
+          ([default_linux_admin_group] if (default_linux_admin_group | default('') | length) > 0 else [])
+          + ([tier_groups[server_tier].posix_group] if ((tier_groups | length) > 0 and (server_tier | string) in tier_groups and (tier_groups[server_tier].posix_group | default('') | length) > 0) else [])
+          + ([ipa_posix_group] if ((ipa_create_posix_group_mapping | bool) and (ad_users | length) > 0) else [])
+        ) | unique | list
+      }}
+    resolved_hbac_services: >-
+      {{
+        (
+          (default_linux_admin_hbac_services | default([]))
+          + (tier_groups[server_tier].hbac_services | default([]) if ((tier_groups | length) > 0 and (server_tier | string) in tier_groups) else [])
+          + (hbac_services | default(default_hbac_services))
+        ) | unique | list
+      }}
+
+- name: Ensure HBAC rule exists for host with admin, tier, and host AD users/groups
+  freeipa.ansible_freeipa.ipahbacrule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ hbac_rule_name | default('hbac_' + inventory_hostname_short) }}"
+    description: "{{ hbac_rule_description | default('HBAC access rule for ' + inventory_hostname + ' (tier: ' + (server_tier | default('none')) + ')') }}"
+    host:
+      - "{{ inventory_hostname }}"
+    group: "{{ resolved_hbac_groups if (resolved_hbac_groups | length) > 0 else omit }}"
+    user: "{{ (ad_users | map(attribute='anchor') | list) if (not (ipa_create_posix_group_mapping | bool) and (ad_users | length) > 0) else omit }}"
+    hbacsvc: "{{ resolved_hbac_services }}"
+    state: present
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true

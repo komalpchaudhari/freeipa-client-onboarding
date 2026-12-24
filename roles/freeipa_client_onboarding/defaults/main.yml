@@ -1,0 +1,74 @@
+---
+# Non-changeable / baseline static defaults for freeipa_client_onboarding role.
+# Common changeable variables live in inventory/production/group_vars/.
+# Per-host changeable variables live in inventory/production/host_vars/.
+
+# Supported operating systems matrix
+supported_os_matrix:
+  Ubuntu:
+    - "22"
+    - "24"
+  OracleLinux:
+    - "8"
+    - "9"
+
+# Static FreeIPA ID View override defaults
+ipa_idview_name: "default trust view"
+ipa_idoverride_homedir: "/home/%u"
+ipa_idoverride_shell: "/bin/bash"
+
+# Paths checked during domain validation
+ipa_client_conf_path: /etc/ipa/default.conf
+ad_sssd_conf_path: /etc/sssd/sssd.conf
+ad_krb5_keytab_path: /etc/krb5.keytab
+ad_stale_config_backup_dir: /var/backups/pre-ipa-migration
+
+# FreeIPA API execution context used on the master
+ipa_api_context: server
+
+# Safe fallbacks if not overridden in group_vars or host_vars
+ad_leave_domain: true
+ad_remove_stale_config: true
+ad_domain_leave_user: ""
+ad_domain_leave_password: ""
+
+ipa_create_posix_group_mapping: true
+ipa_posix_group: ad_users_posix
+ipa_external_group: ad_users_external
+host_external_group: "{{ ipa_external_group }}"
+
+default_hbac_services:
+  - sshd
+  - sudo
+  - login
+hbac_services: "{{ default_hbac_services }}"
+
+ad_users: []
+sudo_runas_users:
+  - root
+
+# Default Linux Administrators group fallback
+default_linux_admin_group: linux_admins
+default_linux_admin_hbac_services:
+  - sshd
+  - sudo
+  - login
+default_linux_admin_sudo_enabled: true
+default_linux_admin_sudo_commands: []
+default_linux_admin_sudo_options:
+  - "!authenticate"
+default_linux_admin_sudo_runas_users:
+  - root
+
+# Tier mapping fallback (define real group names in group_vars/all.yml)
+tier_groups: {}
+server_tier: ""
+
+# Client role baseline flags
+ipa_client_mkhomedir: true
+ipa_client_enable_dns_updates: false
+ipa_client_force_join: true
+ipa_client_no_ntp: false
+ipa_client_configure_ssh: true
+ipa_client_configure_sshd: true
+ipa_client_all_ip_addresses: false

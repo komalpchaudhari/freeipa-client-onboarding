@@ -1,0 +1,12 @@
+---
+# Baseline defaults for freeipa_client_cleanup role.
+# Common changeable variables live in inventory/production/group_vars/.
+# Per-host changeable variables live in inventory/production/host_vars/.
+
+confirm_cleanup: false
+cleanup_update_dns: false
+ipa_api_context: server
+ipa_client_conf_path: /etc/ipa/default.conf
+
+ad_users: []
+server_tier: ""

@@ -1,0 +1,73 @@
+---
+# Common variables shared across all environments/hosts
+ansible_user: ansible
+ansible_become: true
+
+# FreeIPA master & domain settings
+ipa_master_host: ipa01.example.com
+ipa_domain: example.com
+ipa_realm: EXAMPLE.COM
+ipa_servers:
+  - ipa01.example.com
+
+# FreeIPA admin credentials (define vault_ipaadmin_password in Ansible Vault)
+ipaadmin_principal: admin
+ipaadmin_password: "{{ vault_ipaadmin_password }}"
+
+# Active Directory domain settings (used when leaving an existing AD domain)
+ad_leave_domain: true
+ad_remove_stale_config: true
+ad_domain_leave_user: "{{ vault_ad_leave_user | default('') }}"
+ad_domain_leave_password: "{{ vault_ad_leave_password | default('') }}"
+
+# Default external group for AD trust users (override per host if needed)
+ipa_external_group: ad_users_external
+ipa_posix_group: ad_users_posix
+ipa_create_posix_group_mapping: true
+
+# Default HBAC services applied when host_vars do not override them
+default_hbac_services:
+  - sshd
+  - sudo
+  - login
+
+# Default Linux Administrators group (already exists in FreeIPA)
+# Receives HBAC and sudo access on every onboarded server
+default_linux_admin_group: linux_admins
+default_linux_admin_hbac_services:
+  - sshd
+  - sudo
+  - login
+default_linux_admin_sudo_enabled: true
+default_linux_admin_sudo_commands: []   # Empty list grants ALL commands (cmdcategory: all)
+default_linux_admin_sudo_options:
+  - "!authenticate"
+default_linux_admin_sudo_runas_users:
+  - root
+
+# Tier-based FreeIPA group mapping (groups already exist in FreeIPA with tier AD users)
+# Set `server_tier: "zero"` or `server_tier: "one"` in each host_vars file
+tier_groups:
+  zero:
+    posix_group: tier0_linux_users
+    hbac_services:
+      - sshd
+      - sudo
+      - login
+    sudo_enabled: true
+    sudo_commands: []   # Empty list grants ALL commands (cmdcategory: all)
+    sudo_options:
+      - "!authenticate"
+    sudo_runas_users:
+      - root
+  one:
+    posix_group: tier1_linux_users
+    hbac_services:
+      - sshd
+      - sudo
+    sudo_enabled: true
+    sudo_commands: []   # Replace with explicit commands list if Tier 1 should be restricted
+    sudo_options:
+      - "env_reset"
+    sudo_runas_users:
+      - root

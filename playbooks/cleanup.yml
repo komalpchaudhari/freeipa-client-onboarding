@@ -1,0 +1,38 @@
+---
+# Role-based cleanup playbook to decommission a host from FreeIPA.
+# Preserves users in groups, all FreeIPA groups, ID overrides, and shared sudocmds.
+#
+# Usage:
+#   ansible-playbook playbooks/cleanup.yml -e @vault.yml --ask-vault-pass \
+#     --limit <host> -e confirm_cleanup=true
+
+- name: Remove client host and host-specific rules from FreeIPA
+  hosts: ipa_clients
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Require explicit confirmation before decommissioning hosts
+      ansible.builtin.assert:
+        that:
+          - confirm_cleanup | default(false) | bool
+        fail_msg: >-
+          Cleanup aborted for safety. Re-run with `-e confirm_cleanup=true`
+          (and `--limit <host>`) to confirm removal of {{ inventory_hostname }} from FreeIPA.
+      tags:
+        - always
+
+    - name: Verify required FreeIPA variables are defined
+      ansible.builtin.assert:
+        that:
+          - ipa_master_host is defined
+          - ipaadmin_principal is defined
+          - ipaadmin_password is defined
+          - (ipaadmin_password | length) > 0
+        fail_msg: >-
+          Missing required FreeIPA variables. Check group_vars/all.yml and your Ansible Vault file.
+      tags:
+        - always
+
+  roles:
+    - role: freeipa_client_cleanup

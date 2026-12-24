@@ -1,0 +1,16 @@
+---
+- name: Install required FreeIPA client packages on Ubuntu 22/24
+  ansible.builtin.apt:
+    name: "{{ ipa_client_os_packages }}"
+    state: present
+    update_cache: "{{ ipa_client_update_cache | default(true) }}"
+    cache_valid_time: 3600
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: ansible_os_family == "Debian"
+
+- name: Install required FreeIPA client packages on Oracle Linux 8/9
+  ansible.builtin.dnf:
+    name: "{{ ipa_client_os_packages }}"
+    state: present
+  when: ansible_os_family == "RedHat"

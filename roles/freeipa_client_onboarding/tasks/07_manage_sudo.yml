@@ -1,0 +1,174 @@
+---
+- name: Resolve tier sudo config and filter sudo-enabled AD users
+  ansible.builtin.set_fact:
+    current_tier_config: "{{ tier_groups[server_tier] if ((tier_groups | length) > 0 and (server_tier | string) in tier_groups) else {} }}"
+    sudo_enabled_users: >-
+      {{
+        ad_users
+        | selectattr('sudo_enabled', 'defined')
+        | selectattr('sudo_enabled', 'equalto', true)
+        | list
+      }}
+
+- name: Collect unique sudo commands across admin, tier, and sudo-enabled AD users
+  ansible.builtin.set_fact:
+    all_requested_sudo_commands: >-
+      {{
+        (
+          (default_linux_admin_sudo_commands | default([]) if (default_linux_admin_sudo_enabled | bool) else [])
+          + (current_tier_config.sudo_commands | default([]) if (current_tier_config.sudo_enabled | default(false) | bool) else [])
+          + (sudo_enabled_users | map(attribute='sudo_commands', default=[]) | flatten)
+        )
+        | unique
+        | list
+      }}
+
+- name: Ensure requested sudo commands exist on FreeIPA master
+  freeipa.ansible_freeipa.ipasudocmd:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ item }}"
+    state: present
+  loop: "{{ all_requested_sudo_commands }}"
+  when: (all_requested_sudo_commands | length) > 0
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
+# 1. Default Linux Administrators group sudo rule
+- name: Ensure default Linux Administrators sudo rule exists for host
+  freeipa.ansible_freeipa.ipasudorule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "sudo_{{ inventory_hostname_short }}_linux_admins"
+    description: "Default Linux Administrators sudo access on {{ inventory_hostname }}"
+    host:
+      - "{{ inventory_hostname }}"
+    group:
+      - "{{ default_linux_admin_group }}"
+    allow_sudocmd: "{{ default_linux_admin_sudo_commands if (default_linux_admin_sudo_commands | default([]) | length) > 0 else omit }}"
+    cmdcategory: "{{ 'all' if (default_linux_admin_sudo_commands | default([]) | length) == 0 else omit }}"
+    sudooption: "{{ default_linux_admin_sudo_options if (default_linux_admin_sudo_options | default([]) | length) > 0 else omit }}"
+    runasuser: "{{ default_linux_admin_sudo_runas_users | default(['root']) }}"
+    state: present
+  when:
+    - default_linux_admin_sudo_enabled | bool
+    - (default_linux_admin_group | default('') | length) > 0
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
+# 2. Tier-based group sudo rule (zero / one)
+- name: Ensure tier group sudo rule exists for host
+  freeipa.ansible_freeipa.ipasudorule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "sudo_{{ inventory_hostname_short }}_tier_{{ server_tier }}"
+    description: "Tier {{ server_tier }} ({{ current_tier_config.posix_group }}) sudo access on {{ inventory_hostname }}"
+    host:
+      - "{{ inventory_hostname }}"
+    group:
+      - "{{ current_tier_config.posix_group }}"
+    allow_sudocmd: "{{ current_tier_config.sudo_commands if (current_tier_config.sudo_commands | default([]) | length) > 0 else omit }}"
+    cmdcategory: "{{ 'all' if (current_tier_config.sudo_commands | default([]) | length) == 0 else omit }}"
+    sudooption: "{{ current_tier_config.sudo_options if (current_tier_config.sudo_options | default([]) | length) > 0 else omit }}"
+    runasuser: "{{ current_tier_config.sudo_runas_users | default(['root']) }}"
+    state: present
+  when:
+    - current_tier_config.sudo_enabled | default(false) | bool
+    - (current_tier_config.posix_group | default('') | length) > 0
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
+# 3. Per-user sudo rules for individual host_vars ad_users with sudo_enabled: true
+- name: Create per-user external and POSIX wrapper groups for AD trust sudo rules
+  when:
+    - ipa_create_posix_group_mapping | bool
+    - (sudo_enabled_users | length) > 0
+  block:
+    - name: Ensure per-user external sudo group exists
+      freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_principal: "{{ ipaadmin_principal }}"
+        ipaadmin_password: "{{ ipaadmin_password }}"
+        ipaapi_context: "{{ ipa_api_context }}"
+        name: "ext_sudo_{{ item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+        description: "External sudo group for {{ item.anchor }}"
+        external: true
+        state: present
+      loop: "{{ sudo_enabled_users }}"
+      loop_control:
+        label: "{{ item.anchor }}"
+      delegate_to: "{{ ipa_master_host }}"
+      no_log: true
+
+    - name: Add AD user to per-user external sudo group
+      freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_principal: "{{ ipaadmin_principal }}"
+        ipaadmin_password: "{{ ipaadmin_password }}"
+        ipaapi_context: "{{ ipa_api_context }}"
+        name: "ext_sudo_{{ item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+        external: true
+        action: member
+        externalmember:
+          - "{{ item.anchor }}"
+        state: present
+      loop: "{{ sudo_enabled_users }}"
+      loop_control:
+        label: "{{ item.anchor }}"
+      delegate_to: "{{ ipa_master_host }}"
+      no_log: true
+
+    - name: Ensure per-user POSIX sudo wrapper group exists
+      freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_principal: "{{ ipaadmin_principal }}"
+        ipaadmin_password: "{{ ipaadmin_password }}"
+        ipaapi_context: "{{ ipa_api_context }}"
+        name: "posix_sudo_{{ item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+        description: "POSIX sudo wrapper group for {{ item.anchor }}"
+        posix: true
+        state: present
+      loop: "{{ sudo_enabled_users }}"
+      loop_control:
+        label: "{{ item.anchor }}"
+      delegate_to: "{{ ipa_master_host }}"
+      no_log: true
+
+    - name: Map per-user external group into POSIX sudo wrapper group
+      freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_principal: "{{ ipaadmin_principal }}"
+        ipaadmin_password: "{{ ipaadmin_password }}"
+        ipaapi_context: "{{ ipa_api_context }}"
+        name: "posix_sudo_{{ item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+        action: member
+        group:
+          - "ext_sudo_{{ item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+        state: present
+      loop: "{{ sudo_enabled_users }}"
+      loop_control:
+        label: "{{ item.anchor }}"
+      delegate_to: "{{ ipa_master_host }}"
+      no_log: true
+
+- name: Ensure per-user sudo rule exists on FreeIPA master
+  freeipa.ansible_freeipa.ipasudorule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "sudo_{{ inventory_hostname_short }}_{{ item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+    description: "Sudo rule for {{ item.anchor }} on {{ inventory_hostname }}"
+    host:
+      - "{{ inventory_hostname }}"
+    group: "{{ ['posix_sudo_' + (item.anchor | regex_replace('@.*$', '') | regex_replace('[^a-zA-Z0-9_-]', '_') | lower)] if (ipa_create_posix_group_mapping | bool) else omit }}"
+    user: "{{ [item.anchor] if (not (ipa_create_posix_group_mapping | bool)) else omit }}"
+    allow_sudocmd: "{{ item.sudo_commands if (item.sudo_commands | default([]) | length) > 0 else omit }}"
+    cmdcategory: "{{ 'all' if (item.sudo_commands | default([]) | length) == 0 else omit }}"
+    sudooption: "{{ item.sudo_options if (item.sudo_options | default([]) | length) > 0 else omit }}"
+    runasuser: "{{ item.sudo_runas_users | default(sudo_runas_users) }}"
+    state: present
+  loop: "{{ sudo_enabled_users }}"
+  loop_control:
+    label: "{{ item.anchor }}"
+  when: (sudo_enabled_users | length) > 0
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true

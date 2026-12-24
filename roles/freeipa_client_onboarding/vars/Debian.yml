@@ -1,0 +1,16 @@
+---
+# OS-specific package list for Ubuntu 22.04 and 24.04
+ipa_client_os_packages:
+  - freeipa-client
+  - sssd
+  - sssd-tools
+  - realmd
+  - adcli
+  - krb5-user
+  - libnss-sss
+  - libpam-sss
+  - oddjob-mkhomedir
+  - packagekit
+  - python3-pexpect
+
+ipa_client_update_cache: true

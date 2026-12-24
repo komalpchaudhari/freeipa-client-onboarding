@@ -1,0 +1,27 @@
+---
+- name: Add AD user to default trust view with homedir, shell, and optional SSH key
+  freeipa.ansible_freeipa.ipaidoverrideuser:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    idview: "{{ ipa_idview_name }}"
+    anchor: "{{ item.anchor }}"
+    homedir: "{{ item.homedir | default(ipa_idoverride_homedir) }}"
+    shell: "{{ item.shell | default(ipa_idoverride_shell) }}"
+    sshpubkey: >-
+      {{
+        [item.ssh_public_key]
+        if (item.ssh_public_key is defined and item.ssh_public_key is string and (item.ssh_public_key | length) > 0)
+        else (
+          item.ssh_public_key
+          if (item.ssh_public_key is defined and item.ssh_public_key is sequence and (item.ssh_public_key | length) > 0)
+          else omit
+        )
+      }}
+    state: present
+  loop: "{{ ad_users }}"
+  loop_control:
+    label: "{{ item.anchor }}"
+  delegate_to: "{{ ipa_master_host }}"
+  notify: Clear SSSD cache and restart SSSD
+  no_log: true

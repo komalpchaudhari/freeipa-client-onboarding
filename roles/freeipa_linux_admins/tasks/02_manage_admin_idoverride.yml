@@ -1,0 +1,25 @@
+---
+- name: Add Linux admin AD users to default trust view ID override
+  freeipa.ansible_freeipa.ipaidoverrideuser:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    idview: "{{ ipa_idview_name }}"
+    anchor: "{{ item.name }}"
+    homedir: "{{ item.homedir | default(ipa_idoverride_homedir) }}"
+    shell: "{{ item.shell | default(ipa_idoverride_shell) }}"
+    sshpubkey: >-
+      {{
+        [item.ssh_public_key]
+        if (item.ssh_public_key is defined and item.ssh_public_key is string and (item.ssh_public_key | length) > 0)
+        else (
+          item.ssh_public_key
+          if (item.ssh_public_key is defined and item.ssh_public_key is sequence and (item.ssh_public_key | length) > 0)
+          else omit
+        )
+      }}
+    state: present
+  loop: "{{ linux_admin_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true

@@ -1,0 +1,42 @@
+---
+# FreeIPA master, domain, and credentials (vaulted)
+ipa_master_host: ipa01.example.com
+ipa_domain: example.com
+ipa_realm: EXAMPLE.COM
+ipa_servers:
+  - ipa01.example.com
+
+# FreeIPA admin credentials (define vault_ipaadmin_password in Ansible Vault)
+ipaadmin_principal: admin
+ipaadmin_password: "{{ vault_ipaadmin_password }}"
+
+# Optional AD credentials for clean unjoin
+ad_domain_leave_user: "{{ vault_ad_leave_user | default('') }}"
+ad_domain_leave_password: "{{ vault_ad_leave_password | default('') }}"
+
+# Tier-based FreeIPA group mapping for regular tier AD users
+# Set `server_tier: "zero"` or `server_tier: "one"` in each host_vars file
+tier_groups:
+  zero:
+    posix_group: tier0_linux_users
+    hbac_services:
+      - sshd
+      - sudo
+      - login
+    sudo_enabled: true
+    sudo_commands: []
+    sudo_options:
+      - "!authenticate"
+    sudo_runas_users:
+      - root
+  one:
+    posix_group: tier1_linux_users
+    hbac_services:
+      - sshd
+      - sudo
+    sudo_enabled: true
+    sudo_commands: []
+    sudo_options:
+      - "env_reset"
+    sudo_runas_users:
+      - root

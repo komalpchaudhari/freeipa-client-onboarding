@@ -1,0 +1,25 @@
+---
+# Common Ansible & environment configuration
+ansible_user: ansible
+ansible_become: true
+
+# Active Directory domain settings (used when leaving an existing AD domain)
+ad_leave_domain: true
+ad_remove_stale_config: true
+
+# Default external/POSIX wrapper group for host-level ad_users
+ipa_external_group: ad_users_external
+ipa_posix_group: ad_users_posix
+ipa_create_posix_group_mapping: true
+
+# Default HBAC services applied when host_vars do not override them
+default_hbac_services:
+  - sshd
+  - sudo
+  - login
+
+# Default Linux Administrators HBAC services
+default_linux_admin_hbac_services:
+  - sshd
+  - sudo
+  - login

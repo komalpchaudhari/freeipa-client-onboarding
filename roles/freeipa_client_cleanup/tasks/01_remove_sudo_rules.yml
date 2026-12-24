@@ -9,6 +9,29 @@
   delegate_to: "{{ ipa_master_host }}"
   no_log: true
 
+- name: Remove tier-matched Linux admin group sudo rules for host
+  freeipa.ansible_freeipa.ipasudorule:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "sudo_{{ inventory_hostname_short }}_{{ item }}"
+    state: absent
+  loop: >-
+    {{
+      linux_admin_users | default([])
+      | selectattr('tier', 'defined')
+      | selectattr('tier', 'equalto', server_tier)
+      | selectattr('group', 'defined')
+      | map(attribute='group')
+      | unique
+      | list
+    }}
+  when:
+    - server_tier is defined
+    - (server_tier | string | length) > 0
+  delegate_to: "{{ ipa_master_host }}"
+  no_log: true
+
 - name: Remove tier group sudo rule for host
   freeipa.ansible_freeipa.ipasudorule:
     ipaadmin_principal: "{{ ipaadmin_principal }}"

@@ -1,0 +1,29 @@
+---
+# Playbook to create Linux admin groups (external + POSIX wrapper), add AD users
+# from group_vars/all/users.yml, and configure default trust view ID overrides.
+#
+# Usage:
+#   ansible-playbook playbooks/manage_linux_admins.yml -e @vault.yml --ask-vault-pass
+
+- name: Manage FreeIPA Linux administrator groups and ID overrides
+  hosts: ipa_masters
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Verify required FreeIPA variables are defined
+      ansible.builtin.assert:
+        that:
+          - ipaadmin_principal is defined
+          - ipaadmin_password is defined
+          - (ipaadmin_password | length) > 0
+          - linux_admin_users is defined
+          - (linux_admin_users | length) > 0
+        fail_msg: >-
+          Missing required variables. Verify group_vars/all/identity.yml,
+          group_vars/all/users.yml, and your Ansible Vault file.
+      tags:
+        - always
+
+  roles:
+    - role: freeipa_linux_admins

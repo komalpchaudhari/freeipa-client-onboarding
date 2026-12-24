@@ -44,16 +44,17 @@ default_hbac_services:
 hbac_services: "{{ default_hbac_services }}"
 
 ad_users: []
+linux_admin_users: []
 sudo_runas_users:
   - root
 
-# Default Linux Administrators group fallback
-default_linux_admin_group: linux_admins
+# Default Linux Administrators group fallback (kept empty when using tier-specific linux_admin_users)
+default_linux_admin_group: ""
 default_linux_admin_hbac_services:
   - sshd
   - sudo
   - login
-default_linux_admin_sudo_enabled: true
+default_linux_admin_sudo_enabled: false
 default_linux_admin_sudo_commands: []
 default_linux_admin_sudo_options:
   - "!authenticate"

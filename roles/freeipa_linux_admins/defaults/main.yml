@@ -1,0 +1,7 @@
+---
+# Baseline defaults for freeipa_linux_admins role
+ipa_idview_name: "default trust view"
+ipa_idoverride_homedir: "/home/%u"
+ipa_idoverride_shell: "/bin/bash"
+ipa_api_context: server
+linux_admin_users: []

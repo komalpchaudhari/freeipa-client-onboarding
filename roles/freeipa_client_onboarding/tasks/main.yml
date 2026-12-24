@@ -55,6 +55,14 @@
   when: >-
     (default_linux_admin_sudo_enabled | bool)
     or (
+      (linux_admin_users | default([])
+        | selectattr('tier', 'defined')
+        | selectattr('tier', 'equalto', server_tier)
+        | selectattr('sudo_enabled', 'defined')
+        | selectattr('sudo_enabled', 'equalto', true)
+        | list | length) > 0
+    )
+    or (
       (tier_groups | length) > 0
       and (server_tier | string) in tier_groups
       and (tier_groups[server_tier].sudo_enabled | default(false) | bool)

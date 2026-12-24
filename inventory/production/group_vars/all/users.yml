@@ -1,0 +1,27 @@
+---
+# Linux Administrator AD accounts grouped by tier.
+# Used by:
+#   - playbooks/manage_linux_admins.yml (creates external + POSIX groups, adds members, sets ID overrides)
+#   - playbooks/site.yml (adds matching tier admin group(s) to onboarded host HBAC & sudo rules)
+#
+# Note: Tasks accept both `sudo_commands` and `sudo_commads`, and accept
+# `sudo_runas_users` as either a string ("root") or a list (["root"]).
+
+linux_admin_users:
+  - name: test00@corp.example.com
+    tier: zero
+    group: tier0_linux_admin
+    ssh_public_key: []
+    sudo_enabled: true
+    sudo_runas_users: root
+    sudo_commands: all
+    sudo_options: []
+
+  - name: test01@corp.example.com
+    tier: one
+    group: tier1_linux_admin
+    ssh_public_key: []
+    sudo_enabled: true
+    sudo_runas_users: root
+    sudo_commands: all
+    sudo_options: []

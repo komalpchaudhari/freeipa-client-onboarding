@@ -1,0 +1,12 @@
+---
+- name: Create Linux admin external/POSIX groups and add members
+  ansible.builtin.import_tasks: 01_manage_admin_groups.yml
+  when: (linux_admin_users | length) > 0
+  tags:
+    - admin_groups
+
+- name: Configure default trust view ID overrides for Linux admin users
+  ansible.builtin.import_tasks: 02_manage_admin_idoverride.yml
+  when: (linux_admin_users | length) > 0
+  tags:
+    - admin_idoverride

@@ -1,11 +1,28 @@
 ---
-- name: Resolve HBAC groups and services for default admins, server tier, and host AD users
+- name: Resolve HBAC groups and services for tier Linux admins, tier users, and host AD users
   ansible.builtin.set_fact:
-    resolved_tier_config: "{{ tier_groups[server_tier] if ((tier_groups | length) > 0 and (server_tier | string) in tier_groups) else {} }}"
+    resolved_tier_admin_groups: >-
+      {{
+        linux_admin_users | default([])
+        | selectattr('tier', 'defined')
+        | selectattr('tier', 'equalto', server_tier)
+        | selectattr('group', 'defined')
+        | map(attribute='group')
+        | unique
+        | list
+      }}
     resolved_hbac_groups: >-
       {{
         (
           ([default_linux_admin_group] if (default_linux_admin_group | default('') | length) > 0 else [])
+          + (
+            linux_admin_users | default([])
+            | selectattr('tier', 'defined')
+            | selectattr('tier', 'equalto', server_tier)
+            | selectattr('group', 'defined')
+            | map(attribute='group')
+            | list
+          )
           + ([tier_groups[server_tier].posix_group] if ((tier_groups | length) > 0 and (server_tier | string) in tier_groups and (tier_groups[server_tier].posix_group | default('') | length) > 0) else [])
           + ([ipa_posix_group] if ((ipa_create_posix_group_mapping | bool) and (ad_users | length) > 0) else [])
         ) | unique | list
@@ -19,7 +36,7 @@
         ) | unique | list
       }}
 
-- name: Ensure HBAC rule exists for host with admin, tier, and host AD users/groups
+- name: Ensure HBAC rule exists for host with tier admin, tier user, and host AD groups
   freeipa.ansible_freeipa.ipahbacrule:
     ipaadmin_principal: "{{ ipaadmin_principal }}"
     ipaadmin_password: "{{ ipaadmin_password }}"

@@ -1,0 +1,67 @@
+---
+- name: Collect unique Linux administrator group names
+  ansible.builtin.set_fact:
+    linux_admin_unique_groups: >-
+      {{
+        linux_admin_users
+        | selectattr('group', 'defined')
+        | map(attribute='group')
+        | unique
+        | list
+      }}
+
+- name: Ensure external group exists for each Linux admin group
+  freeipa.ansible_freeipa.ipagroup:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "ext_{{ item }}"
+    description: "External AD group mapped to Linux admin group {{ item }}"
+    external: true
+    state: present
+  loop: "{{ linux_admin_unique_groups }}"
+  no_log: true
+
+- name: Add Linux admin AD users to their corresponding external group
+  freeipa.ansible_freeipa.ipagroup:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "ext_{{ item }}"
+    external: true
+    action: member
+    externalmember: >-
+      {{
+        linux_admin_users
+        | selectattr('group', 'equalto', item)
+        | map(attribute='name')
+        | list
+      }}
+    state: present
+  loop: "{{ linux_admin_unique_groups }}"
+  no_log: true
+
+- name: Ensure POSIX wrapper group exists for each Linux admin group
+  freeipa.ansible_freeipa.ipagroup:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ item }}"
+    description: "POSIX Linux admin group for {{ item }}"
+    posix: true
+    state: present
+  loop: "{{ linux_admin_unique_groups }}"
+  no_log: true
+
+- name: Map external group into corresponding POSIX Linux admin group
+  freeipa.ansible_freeipa.ipagroup:
+    ipaadmin_principal: "{{ ipaadmin_principal }}"
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    ipaapi_context: "{{ ipa_api_context }}"
+    name: "{{ item }}"
+    action: member
+    group:
+      - "ext_{{ item }}"
+    state: present
+  loop: "{{ linux_admin_unique_groups }}"
+  no_log: true

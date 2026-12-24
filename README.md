@@ -26,7 +26,10 @@ freeipa-client-onboarding/
 │   └── production/
 │       ├── hosts.yml
 │       ├── group_vars/
-│       │   ├── all.yml
+│       │   ├── all/
+│       │   │   ├── config.yml
+│       │   │   ├── identity.yml
+│       │   │   └── users.yml
 │       │   ├── ipa_masters.yml
 │       │   └── ipa_clients.yml
 │       └── host_vars/
@@ -36,6 +39,7 @@ freeipa-client-onboarding/
 │           └── ol9-client01.example.com.yml
 ├── playbooks/
 │   ├── site.yml
+│   ├── manage_linux_admins.yml
 │   └── cleanup.yml
 ├── roles/
 │   └── freeipa_client_onboarding/
@@ -54,14 +58,20 @@ freeipa-client-onboarding/
 │           ├── 06_manage_hbac.yml
 │           ├── 07_manage_sudo.yml
 │   │       └── 08_manage_idoverride.yml
-│   └── freeipa_client_cleanup/
+│   ├── freeipa_client_cleanup/
+│   │   ├── defaults/main.yml
+│   │   └── tasks/
+│   │       ├── main.yml
+│   │       ├── 01_remove_sudo_rules.yml
+│   │       ├── 02_remove_hbac_rule.yml
+│   │       ├── 03_uninstall_ipa_client.yml
+│   │       └── 04_remove_host_from_ipa.yml
+│   └── freeipa_linux_admins/
 │       ├── defaults/main.yml
 │       └── tasks/
 │           ├── main.yml
-│           ├── 01_remove_sudo_rules.yml
-│           ├── 02_remove_hbac_rule.yml
-│           ├── 03_uninstall_ipa_client.yml
-│           └── 04_remove_host_from_ipa.yml
+│           ├── 01_manage_admin_groups.yml
+│           └── 02_manage_admin_idoverride.yml
 └── vault_example.yml
 ```
 
@@ -88,7 +98,13 @@ freeipa-client-onboarding/
    ansible-vault encrypt vault.yml
    ```
 
-3. Run a syntax check and execute the playbook:
+3. Create/update Linux administrator groups and `default trust view` ID overrides from `group_vars/all/users.yml`:
+
+   ```bash
+   ansible-playbook playbooks/manage_linux_admins.yml -e @vault.yml --ask-vault-pass
+   ```
+
+4. Run a syntax check and execute the onboarding playbook:
 
    ```bash
    ansible-playbook playbooks/site.yml --syntax-check
